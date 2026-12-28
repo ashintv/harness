@@ -6,20 +6,23 @@ pub struct Cli{
 }
 
 impl Cli{
-    fn Greet(&self , instr :Vec<String>){
+    pub fn greet(&self , instr :Vec<String>){
         println!("> {}",self.name);
         println!("  {}", self.welcome);
         for ins in instr{
             println!("\t-{ins}")
         }
     }
-
+    // statement for showing user max iter erros and more
+    pub fn info_msg(&self, msg: String){
+        println!("\n{}", msg)
+    }
     //TODO: implement show params too here
-    fn tool_msg<T: Tool>(t: T){
+    pub fn tool_msg<T: Tool>(t: T){
         println!("\t↳ [{}] -> ", t.name());
     }
 
-    fn assistant_msg(){
+    pub fn assistant_msg(){
         
     }
 
