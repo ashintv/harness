@@ -10,7 +10,7 @@ pub struct Harness {
 }
 
 impl Harness {
-    pub fn run(&self){
+    pub fn run(&mut self){
         //take input
         let inp = String::from("Hello");
         self.run_harness(inp);
@@ -22,8 +22,7 @@ impl Harness {
 
         //append inpu to messages
         loop {
-            // check for max iter
-            // incr iter
+            // turn/iter check
             if iter == self.max_iter {
                 self.cli.info_msg(String::from("max iter reached"));
                 return;
