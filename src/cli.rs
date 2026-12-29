@@ -1,4 +1,5 @@
 use crate::tools::Tool;
+use std::io::{self, Write};
 
 pub struct Cli{
     name: String,
@@ -26,7 +27,12 @@ impl Cli{
         
     }
 
-    fn user_input(input: &mut String){
-
+    pub fn read_input(&self)-> String{
+          print!("\x1B[5m>\x1B[0m ");
+           io::stdout().flush().unwrap();
+           
+           let mut input = String::new();
+           io::stdin().read_line(&mut input).unwrap();
+           return  input.trim().to_string();
     }
 }

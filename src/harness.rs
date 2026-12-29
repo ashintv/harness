@@ -12,12 +12,13 @@ pub struct Harness {
 impl Harness {
     pub fn run(&mut self){
         //take input
-        let inp = String::from("Hello");
-        self.run_harness(inp);
+        let user = self.cli.read_input();
+        self._run_harness(user);
+       
     }
     
-    fn run_harness(&mut self , inp: String) {
-        //take user input
+    fn _run_harness(&mut self , inp: String) {
+    
         let mut iter = 0;
 
         //append inpu to messages
