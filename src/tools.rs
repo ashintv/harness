@@ -1,6 +1,7 @@
 use serde::Serialize;
 use serde_json::{Value, json};
 
+
 #[derive(Serialize)]
 pub struct FunctionDef {
     pub name: String,
@@ -31,6 +32,62 @@ pub trait Tool {
                 description: self.description().to_string(),
                 parameters: self.parameters(),
             },
+        }
+    }
+}
+
+
+pub struct WeatherTool{
+    name: String,
+    description: String,
+    params: Value,
+}
+
+impl Tool for WeatherTool{
+     fn name(&self) -> &str{
+         return  &self.name
+     }
+
+     fn description(&self) -> &str {
+         return  &self.description
+     }
+
+     fn parameters(&self) -> Value {
+         return self.params.clone()
+     }
+
+     fn execute(&self, args: Value) -> String {
+         let location = args["location"].as_str().unwrap_or("unknown");
+     
+         json!({
+             "location": location,
+             "temperature_c": 29,
+             "feels_like_c": 32,
+             "condition": "Partly Cloudy",
+             "humidity": "74%",
+             "wind_kph": 14,
+             "forecast": "Warm breeze with light clouds in the evening"
+         })
+         .to_string()
+     }
+
+}
+
+impl WeatherTool {
+    pub fn new() -> Self {
+        Self {
+            name: String::from("get_weather"),
+            description: String::from("Get the current weather for a location"),
+            params: json!({
+                "type": "object",
+                "properties": {
+                    "location": {
+                        "type": "string",
+                        "description": "City name, e.g. Tokyo"
+                    }
+                },
+                "required": ["location"]
+            }),
         }
     }
 }

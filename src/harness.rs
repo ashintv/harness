@@ -3,7 +3,7 @@ use crate::config::Config;
 use crate::messages::Role::User;
 use crate::messages::{Message, Role, ToolCall};
 use crate::provider::{self, Provider};
-use crate::tools::Tool;
+use crate::tools::{self, Tool};
 
 pub struct Harness {
     max_iter: i32,
@@ -18,15 +18,31 @@ impl Harness {
         let llm = provider::OpenAi::new(cfg.model, cfg.base_url, cfg.api_key);
         let cli = cli::Cli::new("Rusk", "Your ai assistant");
         cli.greet(&["Type a message to chat", "Type 'exit' to quit"]);
-        Harness { 
-            max_iter:100,
-            tools: vec![],
-            messages: vec![], 
-            cli: cli, 
-            provider: Box::new(llm)
+
+        //register tool here
+        let weather_tool = tools::WeatherTool::new();
+
+        Harness {
+            //max iterat if llm take more that 100 step
+            // it will automatically stoped
+            max_iter: 100,
+
+            //register list of tools upon creation itself
+            tools: vec![Box::new(weather_tool)],
+
+            //vec for holder conversation
+            // context
+            messages: vec![],
+
+            //contains functions for priting assiatnt ot user messages
+            cli: cli,
+
+            //llm provider open ai schema
+            // any provider follows llm/open ai schema supportes this
+            provider: Box::new(llm),
         }
     }
-    
+
     pub fn run(&mut self) {
         //take input
         loop {
@@ -34,6 +50,8 @@ impl Harness {
             self.messages.push(Message {
                 role: Role::User,
                 content: user,
+                tool_calls: None,
+                tool_call_id: None,
             });
             self._run_harness();
         }
@@ -50,15 +68,26 @@ impl Harness {
             };
             iter = iter + 1;
             let res = self.provider.post(&self.messages, &self.tools);
-
+            
+            // save the assistant's reply (text, tool_calls, or both) ONCE
+            self.messages.push(Message {
+                role: Role::Assistant,
+                content: res.content.clone().unwrap_or_default(),
+                tool_calls: res.tool_calls.clone(),
+                tool_call_id: None,
+            });
+            
             match res.tool_calls {
                 Some(calls) => {
                     if !calls.is_empty() {
                         for call in calls {
+                            let call_id = call.id.clone();
                             let result = self.handle_tool(call);
                             self.messages.push(Message {
                                 role: Role::Tool,
                                 content: result,
+                                tool_calls: None,
+                                tool_call_id: Some(call_id),
                             });
                         }
                     }
@@ -66,10 +95,6 @@ impl Harness {
                 _ => {
                     let reply = res.content.unwrap_or_default();
                     self.cli.assistant_msg(&reply);
-                    self.messages.push(Message {
-                        role: Role::Assistant,
-                        content: reply,
-                    });
                     return;
                 }
             }
@@ -77,9 +102,20 @@ impl Harness {
     }
 
     fn handle_tool(&self, call: ToolCall) -> String {
-        // should check regostry before tool handling
-        // from regisy  load tool excute return result
         self.cli.tool_msg(&call.function.name);
-        return String::from("TODO: return tool res");
+
+        let tool = self.tools.iter().find(|t| t.name() == call.function.name);
+        match tool {
+            Some(t) => {
+                println!("  args: {}", call.function.arguments);
+                let args: serde_json::Value = serde_json::from_str(&call.function.arguments)
+                    .unwrap_or(serde_json::Value::Null);
+               
+                let results = t.execute(args);
+                return  results;
+            }
+            
+            None => format!("Error: unknown tool '{}'", call.function.name),
+        }
     }
 }
