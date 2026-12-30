@@ -1,38 +1,62 @@
-use crate::tools::Tool;
+use colored::Colorize;
 use std::io::{self, Write};
+use termimad::{Alignment, MadSkin};
 
-pub struct Cli{
+
+pub struct Cli {
     name: String,
     welcome: String,
 }
 
-impl Cli{
-    pub fn greet(&self , instr :Vec<String>){
-        println!("> {}",self.name);
-        println!("  {}", self.welcome);
-        for ins in instr{
-            println!("\t-{ins}")
+impl Cli {
+    pub fn new(name: &str, welcome: &str) -> Self {
+        Self {
+            name: name.to_string(),
+            welcome: welcome.to_string(),
         }
     }
-    // statement for showing user max iter erros and more
-    pub fn info_msg(&self, msg: String){
-        println!("\n{}", msg)
-    }
-    //TODO: implement show params too here
-    pub fn tool_msg<T: Tool>(t: T){
-        println!("\t↳ [{}] -> ", t.name());
+
+    pub fn greet(&self, instr: &[&str]) {
+        println!("\n{} {}", ">".green().bold(), self.name.green().bold());
+        println!("  {}", self.welcome.dimmed());
+        for ins in instr {
+            println!("  {} {}", "-".dimmed(), ins.dimmed());
+        }
+        println!();
     }
 
-    pub fn assistant_msg(){
-        
+    pub fn info_msg(&self, msg: &str) {
+        println!("\n{} {}", "ℹ".yellow().bold(), msg.yellow());
     }
 
-    pub fn read_input(&self)-> String{
-          print!("\x1B[5m>\x1B[0m ");
-           io::stdout().flush().unwrap();
-           
-           let mut input = String::new();
-           io::stdin().read_line(&mut input).unwrap();
-           return  input.trim().to_string();
+    pub fn error_msg(&self, msg: &str) {
+        println!("\n{} {}", "✗".red().bold(), msg.red());
     }
+
+    // works easily with Box<dyn Tool>: cli.tool_msg(tool.name())
+    pub fn tool_msg(&self, name: &str) {
+        println!("  {} {}", "↳".dimmed(), format!("[{name}]").cyan());
+    }
+
+    // AI reply: normal color for clean reading
+    pub fn assistant_msg(&self, msg: &str) {
+        let mut skin = MadSkin::default();
+        skin.headers[0].align = Alignment::Left;
+        skin.paragraph.align = Alignment::Left;
+        skin.code_block.align = Alignment::Left;
+    
+        // `None` = no forced terminal-width padding/wrapping
+        println!("{}", skin.text(msg, None));
+    }
+
+    // User input: blue prompt
+    pub fn read_input(&self) -> String {
+        print!("{} ", "\x1B[5m>\x1B[0m".blue().bold());
+        io::stdout().flush().unwrap();
+
+        let mut input = String::new();
+        io::stdin().read_line(&mut input).unwrap();
+        input.trim().to_string()
+    }
+
 }

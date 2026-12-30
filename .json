@@ -1,0 +1,26 @@
+{
+  "id": "chatcmpl-a81ef818-5a06-41eb-aa91-4c692fddff18",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "content": "Hello! How can I help you today? 😊",
+        "refusal": null,
+        "role": "assistant",
+        "reasoning_content": "The user sent \"Hi im bottt\".\nThis looks like a greeting.\nI should respond politely and ask how I can help."
+      },
+      "finish_reason": "stop",
+      "logprobs": null
+    }
+  ],
+  "created": 1798645267,
+  "model": "nvidia/nemotron-3-ultra-550b-a55b",
+  "object": "chat.completion",
+  "usage": {
+    "prompt_tokens": 20,
+    "completion_tokens": 41,
+    "total_tokens": 61,
+    "prompt_tokens_details": { "cached_tokens": 0 },
+    "completion_tokens_details": { "reasoning_tokens": 27 }
+  }
+}

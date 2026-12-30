@@ -1,13 +1,16 @@
+use std::io::Stderr;
+
 use serde_json::{Value, json};
 
 use crate::{
-    messages::{self, Message},
-    tools::Tool,
+    messages::{self, ApiResponse, Message, ResponseMessage}, tools::Tool,
 };
 
 pub trait Provider {
-    fn post(&self, messages: Vec<Message>, tools: &[Box<dyn Tool>]);
-    fn new(model: Option<String>, baseUrl: Option<String>) -> Self;
+    fn post(&self, messages: &[Message], tools: &[Box<dyn Tool>]) -> ResponseMessage;
+    fn new(model: String, baseUrl: String , api_key: String) -> Self
+    where
+        Self:Sized;
 }
 
 /**
@@ -25,13 +28,14 @@ pub trait Provider {
 
 //for open ai spec
 // a llm which follows open ai scheama can be added here
-struct OpenAi {
+pub struct OpenAi {
     model: String,
     base_url: String,
+    apiKey: String
 }
 
 impl Provider for OpenAi {
-    fn post(&self, messages: Vec<Message>, tools: &[Box<dyn Tool>]) {
+    fn post(&self, messages: &[Message], tools: &[Box<dyn Tool>]) -> ResponseMessage{
         let tools_schema: Vec<_> = tools.iter().map(|t| t.schema()).collect();
         let body = json!({
             "model": &self.model,
@@ -45,12 +49,30 @@ impl Provider for OpenAi {
         });
 
         //SEND POST req
+
+        let res:ApiResponse = reqwest::blocking::Client::new()
+            .post(&self.base_url)
+            .bearer_auth(&self.apiKey)
+            .json(&body)
+            .send()
+            .expect("Failed to send request")
+            .json()
+            .expect("Failed to read response");
+        
+        res.choices
+            .into_iter()
+            .next()
+            .expect("No choices in response")
+            .message
+
     }
 
-    fn new(model: Option<String>, base_url: Option<String>) -> Self {
+    
+    fn new(model: String, base_url: String, api_key: String ) -> Self {
         Self { 
-            model: model.unwrap_or(String::from("TODO:UPDATE")),
-            base_url: base_url.unwrap_or(String::from("TODO:UPDATE")),
+            model: model,
+            base_url: base_url,
+            apiKey: api_key
         }
     }
 }

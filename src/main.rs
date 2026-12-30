@@ -1,3 +1,6 @@
+#![allow(dead_code, unused_imports, unused_variables, non_snake_case)]
+// T
+
 mod harness;
 mod tools;
 mod messages;
@@ -7,6 +10,8 @@ mod config;
 
 fn main(){
     let cfg = config::Config::new();
-    
-    print!("Welcome")
+
+    let mut harness = harness::Harness::new(cfg);
+
+    harness.run();
 }
