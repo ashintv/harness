@@ -1,23 +1,28 @@
 # Rusk
 
-A minimal AI agent CLI harness built from scratch in Rust, supporting OpenAI-compatible APIs and function/tool calling.
+A minimal AI agent CLI harness built from scratch in Rust, supporting OpenAI-compatible APIs, function/tool calling, and running from any directory.
 
 ## Features
-- **Interactive CLI** — colored output (`colored`), blinking prompt, and Markdown replies (`termimad`)
+- **Interactive CLI** — colored output (`colored`), blinking prompt, Markdown replies (`termimad`), ignores empty/whitespace input, and supports `exit` / `quit` / `Ctrl+D`
 - **OpenAI-compatible provider** — blocking HTTP client (`reqwest`) with typed JSON request/response parsing (`serde` / `serde_json`)
 - **Agent loop** — keeps conversation history, executes requested tools, sends results back to the model, and stops at `max_iter`
-- **Extensible tool system** — define any tool by implementing `trait Tool` (comes with a mock `WeatherTool`)
-- **Env configuration** — loads `API_KEY`, `BASE_URL`, and `MODEL` from `.env` (`dotenvy`)
+- **Built-in tools** (`trait Tool`):
+  - `WeatherTool` — mock weather lookup
+  - `ReadFile` — reads a file by relative path from `cwd`
+  - `WriteFile` — creates/overwrites a file (auto-creates parent folders)
+  - `Cwd` — returns the current working directory
+  - `ShellTool` — runs a shell command in `cwd`
+- **Split config** — `OpenAI` config (`API_KEY`, `BASE_URL`, `MODEL` loaded from the project's `.env` via `CARGO_MANIFEST_DIR`) and `Runtime` context (`cwd`)
 
 ## How It Works
 ```text
-User input
+User input (ignores empty, exits on exit/quit/Ctrl+D)
   -> append Role::User to messages
   -> loop (up to max_iter):
        -> send messages + tool schemas to Provider::post()
        -> append Role::Assistant response (text and/or tool_calls)
        -> if tool_calls is non-empty:
-            -> execute each matching tool in Harness.tools
+            -> execute each matching tool with &Runtime
             -> append Role::Tool result (with matching tool_call_id)
             -> loop again so the model sees the result
        -> else:
@@ -39,22 +44,44 @@ BASE_URL=https://integrate.api.nvidia.com/v1/chat/completions
 MODEL=nvidia/nemotron-3-ultra-550b-a55b
 ```
 
-### 3. Run
+`rusk` loads `.env` from the project root (`env!("CARGO_MANIFEST_DIR")`), so it finds your key even when launched from another directory.
+
+### 3. Run locally
 ```bash
 cargo run
 ```
 
-Type a message at the `>` prompt and press Enter.
+### 4. Install globally (run `rusk` from any folder)
+```bash
+cargo install --path .
+```
+
+Make sure `~/.cargo/bin` is in your `PATH`:
+```bash
+echo 'export PATH="$HOME/.cargo/bin:$PATH"' >> ~/.zshrc
+source ~/.zshrc
+```
+
+Then run from any directory:
+```bash
+cd path/to/your-project
+rusk
+```
+
+To update the installed binary after code changes:
+```bash
+cargo install --path . --force
+```
 
 ## Project Structure
 | File | Responsibility |
 | --- | --- |
 | `src/main.rs` | Loads config, creates `Harness`, starts the CLI loop |
-| `src/config.rs` | Reads `API_KEY`, `BASE_URL`, and `MODEL` from `.env` |
-| `src/cli.rs` | Greeting, colored status/error/tool logs, input prompt, Markdown rendering |
+| `src/config.rs` | `OpenAI`, `Runtime` (`cwd`), and `Config` loader from `.env` |
+| `src/cli.rs` | Greeting, colored status/error/tool logs, input prompt (`Option<String>`), Markdown rendering |
 | `src/messages.rs` | `Role`, `Message`, `ApiResponse`, `Choice`, `ResponseMessage`, `ToolCall` |
 | `src/provider.rs` | `Provider` trait and `OpenAi` HTTP implementation |
-| `src/tools.rs` | `Tool` trait, OpenAI `Schema`/`FunctionDef`, and mock `WeatherTool` |
+| `src/tools.rs` | `Tool` trait, `Schema`/`FunctionDef`, `WeatherTool`, `ReadFile`, `WriteFile`, `Cwd`, `ShellTool` |
 | `src/harness.rs` | Main REPL loop, message history, tool dispatch, and `max_iter` guard |
 
 ## Adding a New Tool
@@ -62,7 +89,7 @@ Type a message at the `>` prompt and press Enter.
    - `name(&self) -> &str`
    - `description(&self) -> &str`
    - `parameters(&self) -> serde_json::Value` (JSON Schema)
-   - `execute(&self, args: serde_json::Value) -> String`
+   - `execute(&self, args: serde_json::Value, cfg: &Runtime) -> String`
 2. Implement `new() -> Self` on your struct.
 3. Register `Box::new(your_tool)` in the `tools` `Vec` inside `Harness::new()`.
 
@@ -74,7 +101,7 @@ Type a message at the `>` prompt and press Enter.
 - `termimad` — Markdown rendering in the terminal
 
 ## Next Ideas
-- Exit command (`exit` / `quit`) and ignoring empty input
+- Safety guards (block `../` escapes and `.env` reads, confirm before `run_shell`)
 - Loading spinner while waiting for the LLM response (`indicatif`)
-- Real tools (file reader, shell command, web search, calculator)
 - Streaming responses (`stream: true`)
+- Conversation persistence / history (`rustyline`)
