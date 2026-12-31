@@ -90,8 +90,15 @@ impl Harness {
                 return;
             };
             iter = iter + 1;
-            let res = self.provider.post(&self.messages, &self.tools);
-
+            
+            let res = match self.provider.post(&self.messages, &self.tools){
+                Ok(msg)=> msg,
+                Err(e) => {
+                    self.cli.error_msg(&e);
+                    return;
+                }
+            };
+        
             // save the assistant's reply (text, tool_calls, or both) ONCE
             self.messages.push(Message {
                 role: Role::Assistant,

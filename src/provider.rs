@@ -3,14 +3,20 @@ use std::io::Stderr;
 use serde_json::{Value, json};
 
 use crate::{
-    config::OpenAI, messages::{self, ApiResponse, Message, ResponseMessage}, tools::Tool,
+    config::OpenAI,
+    messages::{self, ApiResponse, Message, ResponseMessage},
+    tools::Tool,
 };
 
 pub trait Provider {
-    fn post(&self, messages: &[Message], tools: &[Box<dyn Tool>]) -> ResponseMessage;
+    fn post(
+        &self,
+        messages: &[Message],
+        tools: &[Box<dyn Tool>],
+    ) -> Result<ResponseMessage, String>;
     fn new(openai: OpenAI) -> Self
     where
-        Self:Sized;
+        Self: Sized;
 }
 
 /**
@@ -31,11 +37,15 @@ pub trait Provider {
 pub struct OpenAi {
     model: String,
     base_url: String,
-    apiKey: String
+    apiKey: String,
 }
 
 impl Provider for OpenAi {
-    fn post(&self, messages: &[Message], tools: &[Box<dyn Tool>]) -> ResponseMessage{
+    fn post(
+        &self,
+        messages: &[Message],
+        tools: &[Box<dyn Tool>],
+    ) -> Result<ResponseMessage, String> {
         let tools_schema: Vec<_> = tools.iter().map(|t| t.schema()).collect();
         let body = json!({
             "model": &self.model,
@@ -50,29 +60,33 @@ impl Provider for OpenAi {
 
         //SEND POST req
 
-        let res:ApiResponse = reqwest::blocking::Client::new()
+        let res = match reqwest::blocking::Client::new()
             .post(&self.base_url)
             .bearer_auth(&self.apiKey)
             .json(&body)
             .send()
-            .expect("Failed to send request")
-            .json()
-            .expect("Failed to read response");
-        
-        res.choices
+        {
+            Ok(r) => r,
+            Err(e) => return Err(format!("request failed : {e}")),
+        };
+
+        let data: ApiResponse = match res.json() {
+            Ok(parsed) => parsed,
+            Err(e) => return Err(format!("Failed to parse response: {e}")),
+        };
+
+        data.choices
             .into_iter()
             .next()
-            .expect("No choices in response")
-            .message
-
+            .map(|c| c.message)
+            .ok_or_else(|| String::from("No choices in response"))
     }
 
-    
-    fn new(openai:OpenAI) -> Self {
-        Self { 
+    fn new(openai: OpenAI) -> Self {
+        Self {
             model: openai.model,
             base_url: openai.base_url,
-            apiKey: openai.api_key
+            apiKey: openai.api_key,
         }
     }
 }
