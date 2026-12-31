@@ -1,5 +1,5 @@
 use crate::cli::{self, Cli};
-use crate::config::Config;
+use crate::config::{Config, Runtime};
 use crate::messages::Role::User;
 use crate::messages::{Message, Role, ToolCall};
 use crate::provider::{self, Provider};
@@ -11,11 +11,13 @@ pub struct Harness {
     messages: Vec<Message>,
     cli: Cli,
     provider: Box<dyn Provider>,
+    cfg : Runtime
 }
 
 impl Harness {
     pub fn new(cfg: Config) -> Self {
-        let llm = provider::OpenAi::new(cfg.model, cfg.base_url, cfg.api_key);
+        
+        let llm = provider::OpenAi::new(cfg.openai);
         let cli = cli::Cli::new("Rusk", "Your ai assistant");
         cli.greet(&["Type a message to chat", "Type 'exit' to quit"]);
 
@@ -28,7 +30,13 @@ impl Harness {
             max_iter: 100,
 
             //register list of tools upon creation itself
-            tools: vec![Box::new(weather_tool)],
+            tools: vec![
+                Box::new(tools::WeatherTool::new()),
+                Box::new(tools::ReadFile::new()),
+                Box::new(tools::WriteFile::new()),
+                Box::new(tools::Cwd::new()),
+                Box::new(tools::ShellTool::new()),
+            ],
 
             //vec for holder conversation
             // context
@@ -40,6 +48,9 @@ impl Harness {
             //llm provider open ai schema
             // any provider follows llm/open ai schema supportes this
             provider: Box::new(llm),
+
+            //save configs for cwd and more setttings
+            cfg: cfg.runtime
         }
     }
 
@@ -111,7 +122,7 @@ impl Harness {
                 let args: serde_json::Value = serde_json::from_str(&call.function.arguments)
                     .unwrap_or(serde_json::Value::Null);
                
-                let results = t.execute(args);
+                let results = t.execute(args , &self.cfg);
                 return  results;
             }
             

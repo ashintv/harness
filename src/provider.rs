@@ -3,12 +3,12 @@ use std::io::Stderr;
 use serde_json::{Value, json};
 
 use crate::{
-    messages::{self, ApiResponse, Message, ResponseMessage}, tools::Tool,
+    config::OpenAI, messages::{self, ApiResponse, Message, ResponseMessage}, tools::Tool,
 };
 
 pub trait Provider {
     fn post(&self, messages: &[Message], tools: &[Box<dyn Tool>]) -> ResponseMessage;
-    fn new(model: String, baseUrl: String , api_key: String) -> Self
+    fn new(openai: OpenAI) -> Self
     where
         Self:Sized;
 }
@@ -68,11 +68,11 @@ impl Provider for OpenAi {
     }
 
     
-    fn new(model: String, base_url: String, api_key: String ) -> Self {
+    fn new(openai:OpenAI) -> Self {
         Self { 
-            model: model,
-            base_url: base_url,
-            apiKey: api_key
+            model: openai.model,
+            base_url: openai.base_url,
+            apiKey: openai.api_key
         }
     }
 }
