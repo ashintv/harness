@@ -11,12 +11,11 @@ pub struct Harness {
     messages: Vec<Message>,
     cli: Cli,
     provider: Box<dyn Provider>,
-    cfg : Runtime
+    cfg: Runtime,
 }
 
 impl Harness {
     pub fn new(cfg: Config) -> Self {
-        
         let llm = provider::OpenAi::new(cfg.openai);
         let cli = cli::Cli::new("Rusk", "Your ai assistant");
         cli.greet(&["Type a message to chat", "Type 'exit' to quit"]);
@@ -50,14 +49,27 @@ impl Harness {
             provider: Box::new(llm),
 
             //save configs for cwd and more setttings
-            cfg: cfg.runtime
+            cfg: cfg.runtime,
         }
     }
 
     pub fn run(&mut self) {
         //take input
         loop {
-            let user = self.cli.read_input();
+            let Some(user) = self.cli.read_input() else {
+                self.cli.info_msg("Bye!");
+                break;
+            };
+
+            if user.is_empty() {
+                continue;
+            }
+            // clean exit (works for "exit", "EXIT", "quit", etc.)
+            if user.eq_ignore_ascii_case("exit") || user.eq_ignore_ascii_case("quit") {
+                self.cli.info_msg("Bye!");
+                break;
+            }
+            
             self.messages.push(Message {
                 role: Role::User,
                 content: user,
@@ -79,7 +91,7 @@ impl Harness {
             };
             iter = iter + 1;
             let res = self.provider.post(&self.messages, &self.tools);
-            
+
             // save the assistant's reply (text, tool_calls, or both) ONCE
             self.messages.push(Message {
                 role: Role::Assistant,
@@ -87,7 +99,7 @@ impl Harness {
                 tool_calls: res.tool_calls.clone(),
                 tool_call_id: None,
             });
-            
+
             match res.tool_calls {
                 Some(calls) => {
                     if !calls.is_empty() {
@@ -121,11 +133,11 @@ impl Harness {
                 println!("  args: {}", call.function.arguments);
                 let args: serde_json::Value = serde_json::from_str(&call.function.arguments)
                     .unwrap_or(serde_json::Value::Null);
-               
-                let results = t.execute(args , &self.cfg);
-                return  results;
+
+                let results = t.execute(args, &self.cfg);
+                return results;
             }
-            
+
             None => format!("Error: unknown tool '{}'", call.function.name),
         }
     }

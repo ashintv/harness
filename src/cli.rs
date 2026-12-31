@@ -50,13 +50,16 @@ impl Cli {
     }
 
     // User input: blue prompt
-    pub fn read_input(&self) -> String {
+    pub fn read_input(&self) -> Option<String> {
         print!("{} ", "\x1B[5m>\x1B[0m".blue().bold());
         io::stdout().flush().unwrap();
 
         let mut input = String::new();
-        io::stdin().read_line(&mut input).unwrap();
-        input.trim().to_string()
+        let bytes = io::stdin().read_line(&mut input).unwrap_or(0);
+        if bytes == 0{
+            return  None;
+        }
+        Some(input.trim().to_string())
     }
 
 }
